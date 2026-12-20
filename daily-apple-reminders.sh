@@ -9,27 +9,39 @@
 
 set -euo pipefail
 
-DUE_TIME="6:00 AM"
+DUE_HOUR=6              # 24-hour clock
+DUE_MINUTE=0
 LIST_NAME="Reminders"   # change to your preferred Reminders list name
+
+# ── Helper: escape text for an AppleScript string literal ─────────────────────
+# A double quote or backslash in a tip would otherwise end the AppleScript
+# string early and the whole reminder would fail to save.
+as_escape() {
+    local s="${1//\\/\\\\}"
+    s="${s//\"/\\\"}"
+    printf '%s' "$s"
+}
 
 # ── Helper: create one reminder via AppleScript ───────────────────────────────
 add_reminder() {
-    local title="$1"
-    local body="$2"
+    local title body list
+    title="$(as_escape "$1")"
+    body="$(as_escape "$2")"
+    list="$(as_escape "$LIST_NAME")"
     osascript <<APPLESCRIPT
 tell application "Reminders"
     set dueDate to (current date)
-    set hours of dueDate to 6
-    set minutes of dueDate to 0
+    set hours of dueDate to $DUE_HOUR
+    set minutes of dueDate to $DUE_MINUTE
     set seconds of dueDate to 0
 
-    tell list "$LIST_NAME"
+    tell list "$list"
         set newReminder to make new reminder with properties ¬
             {name:"$title", body:"$body", due date:dueDate, remind me date:dueDate}
     end tell
 end tell
 APPLESCRIPT
-    echo "Added reminder: $title"
+    echo "Added reminder: $1"
 }
 
 # ── Reminder 1 — Child1 (age 7y) ─────────────────────────────────────────────
