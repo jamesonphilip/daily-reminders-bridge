@@ -25,9 +25,9 @@ The content is fresh every single day. No repeated reminders, no generic advice.
            ▼
         Apple Reminders app
            │
-           └── Lola tip (due 6:00 AM)
-           └── Marlo tip (due 6:00 AM)
-           └── Hudson tip (due 6:00 AM)
+           └── Child1 tip (due 6:00 AM)
+           └── Child2 tip (due 6:00 AM)
+           └── Child3 tip (due 6:00 AM)
            └── Marriage tip (due 6:00 AM)
            └── Relationship tip (due 6:00 AM)
 ```
@@ -72,13 +72,13 @@ Configure a Claude Cowork scheduled task (or equivalent) to run at **5:30 AM dai
 
 A minimal prompt template:
 
-> Write a bash script to `/path/to/daily-reminders-bridge/daily-apple-reminders.sh` that creates 5 Apple Reminders due at 6:00 AM today using osascript. Include 3 child development tips personalized to: Child1 (born YYYY-MM-DD), Child2 (born YYYY-MM-DD), Child3 (born YYYY-MM-DD) — use their exact current ages and cite peer-reviewed research. Include 2 marriage/relationship tips grounded in relationship science. See the sample script in the repo for the expected structure.
+> Write a bash script to `/path/to/daily-reminders-bridge/daily-apple-reminders.sh` that creates 5 Apple Reminders due at 6:00 AM today using osascript. Include 3 child development tips personalized to: Child1 (born YYYY-MM-DD), Child2 (born YYYY-MM-DD), Child3 (born YYYY-MM-DD) — use their exact current ages and cite peer-reviewed research. Include 2 marriage/relationship tips grounded in relationship science. Keep the sample script's `as_escape` and `add_reminder` helpers and call `add_reminder "title" "body"` once per tip.
 
 ---
 
 ## How the Generated Script Works
 
-Each `daily-apple-reminders.sh` is a standard bash script that calls `osascript` five times. Each call runs an AppleScript block like this:
+Each `daily-apple-reminders.sh` is a standard bash script that calls `add_reminder` five times. The helper escapes double quotes and backslashes in the title and body, then runs an AppleScript block like this through `osascript`:
 
 ```applescript
 tell application "Reminders"
@@ -89,12 +89,14 @@ tell application "Reminders"
 
     tell list "Reminders"
         set newReminder to make new reminder with properties ¬
-            {name:"Lola tip — ...", body:"...", due date:dueDate, remind me date:dueDate}
+            {name:"Child1 tip — ...", body:"...", due date:dueDate, remind me date:dueDate}
     end tell
 end tell
 ```
 
 The `remind me date` property is what triggers the notification at 6 AM. The `body` field contains the full tip text.
+
+Because of the escaping, a tip can quote someone directly (for example, `Say "I can see you're upset"`) without breaking the script. Before this, one stray double quote stopped that reminder from saving and, with `set -e`, the rest of the day's reminders too.
 
 ---
 
@@ -108,6 +110,7 @@ Edit the `LIST_NAME` variable near the top of `daily-apple-reminders.sh` (the sa
 
 **Change the reminder time**
 - In your AI agent prompt: change `6:00 AM` to your preferred time
+- In `daily-apple-reminders.sh`: set `DUE_HOUR` (24-hour clock) and `DUE_MINUTE` near the top
 - In `setup-daily-reminders-bridge.sh`: change `Hour` and `Minute` in the plist block before re-running setup
 
 **Change the topics**
@@ -127,6 +130,7 @@ cat /tmp/daily-reminders.log
 Common causes:
 - `daily-apple-reminders.sh` wasn't written by the AI agent before 6:01 AM — check the Cowork scheduled task
 - Reminders app doesn't have automation permission — go to System Settings → Privacy & Security → Automation and allow Terminal/your shell
+- The log shows an AppleScript syntax error — the agent likely wrote its own `osascript` calls instead of using `add_reminder`, so a quote in a tip broke the string. Point the agent back at the sample script's helpers
 
 **LaunchAgent stopped firing**
 
